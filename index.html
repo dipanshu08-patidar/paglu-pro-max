@@ -617,7 +617,7 @@
     <section id="view-home" class="space-y-4">
       <div class="glass-card p-4 sm:p-5 tilt-card">
         <div class="flex items-center justify-between mb-3">
-          <span id="hubBadge" class="text-xs font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full theme-pill">🏆 bad-don</span>
+          <span id="hubBadge" class="text-xs font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full theme-pill">⚡ PAGLU PRO × MAX</span>
           <div class="inline-flex bg-purple-50 p-0.5 rounded-xl border border-purple-100">
             <button data-board-mode="monthly" class="board-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-purple-700 shadow-sm">Monthly</button>
             <button data-board-mode="lifetime" class="board-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-[#6f5e88]">Lifetime</button>
@@ -662,19 +662,19 @@
             <div class="text-xl">🎂</div>
             <div class="text-[11px] font-extrabold mt-1 leading-tight">Paglu Max B'day</div>
             <div id="cdDon" class="text-lg font-black text-pink-600 mt-0.5">--</div>
-            <div class="text-[10px] text-[#6f5e88]">14 Jan • Turns <span id="ageDon">16</span></div>
+            <div class="text-[10px] text-[#6f5e88]">14 Sep <span id="ageDon">• Special Day 🎂</span></div>
           </div>
           <div class="glass-card p-3 text-center tilt-card bg-gradient-to-b from-purple-50/90 to-white">
             <div class="text-xl">🎈</div>
             <div class="text-[11px] font-extrabold mt-1 leading-tight">Paglu Pro B'day</div>
             <div id="cdBadmosh" class="text-lg font-black text-purple-700 mt-0.5">--</div>
-            <div class="text-[10px] text-[#6f5e88]">08 Apr • Turns <span id="ageBadmosh">17</span></div>
+            <div class="text-[10px] text-[#6f5e88]">18 Dec <span id="ageBadmosh">• Special Day 🎈</span></div>
           </div>
           <div class="glass-card p-3 text-center tilt-card bg-gradient-to-b from-emerald-50/90 to-white">
             <div class="text-xl">🤝</div>
             <div class="text-[11px] font-extrabold mt-1 leading-tight">Besties Since</div>
             <div id="daysTogether" class="text-lg font-black text-emerald-600 mt-0.5">--</div>
-            <div class="text-[10px] text-[#6f5e88]">15 Dec 2026</div>
+            <div class="text-[10px] text-[#6f5e88]">30 Dec 2026</div>
           </div>
         </div>
       </div>
@@ -883,9 +883,9 @@
         <button data-nav="board" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[#6f5e88] transition">
           <i data-lucide="trophy" class="w-5 h-5"></i><span class="text-[10px] font-extrabold">Rank</span>
         </button>
-        <button data-nav="notes" class="nav-btn relative flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[#6f5e88] transition">
+        <button data-nav="notes" style="position:relative;" class="nav-btn relative flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[#6f5e88] transition">
           <i data-lucide="message-circle-heart" class="w-5 h-5"></i><span class="text-[10px] font-extrabold">Chat</span>
-          <span id="navChatUnreadBadge" class="hidden absolute top-0.5 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#25d366] text-white text-[9px] font-black flex items-center justify-center shadow">0</span>
+          <span id="navChatUnreadBadge" style="position:absolute;top:2px;right:6px;" class="hidden min-w-[17px] h-[17px] px-1 rounded-full bg-gradient-to-r from-[#ec4899] to-[#ef4444] text-white text-[9px] font-black flex items-center justify-center shadow-md ring-2 ring-white">0</span>
         </button>
         <button data-nav="gallery" class="nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[#6f5e88] transition">
           <i data-lucide="image" class="w-5 h-5"></i><span class="text-[10px] font-extrabold">Memories</span>
@@ -966,7 +966,7 @@
   </div>
 
   <!-- WHATSAPP IN-APP NOTIFICATION BANNER -->
-  <div id="waNotifBanner" onclick="openChatFromNotif()" class="wa-notif-banner fixed top-3 left-1/2 -translate-x-1/2 -translate-y-28 opacity-0 pointer-events-none z-[130] w-[92vw] max-w-sm bg-[#1f2c34] text-white rounded-2xl shadow-2xl border border-white/15 px-3 py-2.5 flex items-center gap-2.5 cursor-pointer">
+  <div id="waNotifBanner" onclick="openChatFromNotif()" style="z-index:9999;background:linear-gradient(135deg,#1e1b4b 0%,#4c1d95 55%,#9d174d 100%);transition:transform 0.35s cubic-bezier(.22,1,.36,1),opacity 0.25s ease;" class="wa-notif-banner fixed top-3 left-1/2 -translate-x-1/2 -translate-y-28 opacity-0 pointer-events-none w-[92vw] max-w-sm text-white rounded-2xl shadow-2xl border border-white/25 px-3.5 py-2.5 flex items-center gap-2.5 cursor-pointer">
     <img id="waNotifAvatar" src="" alt="" class="w-10 h-10 rounded-full object-cover ring-2 ring-[#00a884] shrink-0" />
     <div class="min-w-0 flex-1">
       <div class="flex items-center justify-between gap-2">
@@ -1506,12 +1506,19 @@
       initialSyncDone = true;
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
 
-      // Show WhatsApp notification banner EVEN IF user is already inside chat!
-      if (newIncoming.length && loggedRole) {
-        const latest = newIncoming[newIncoming.length - 1];
-        showWaIncomingNotif(latest);
-        if (currentTab === 'notes' && document.visibilityState === 'visible') {
-          markChatAsRead();
+      // Show in-app notification banner on any new message OR unread message when opening app!
+      if (loggedRole) {
+        const myRead = (state.chatMeta && state.chatMeta[loggedRole]?.lastReadAt) || 0;
+        const unreadMsgs = (state.notes || []).filter(n => n && n.author !== loggedRole && (n.createdAt || 0) > myRead);
+        if (newIncoming.length) {
+          const latest = newIncoming[newIncoming.length - 1];
+          showWaIncomingNotif(latest);
+          if (currentTab === 'notes' && document.visibilityState === 'visible') {
+            markChatAsRead();
+          }
+        } else if (!window._pagluFirstUnreadShown && unreadMsgs.length && currentTab !== 'notes') {
+          window._pagluFirstUnreadShown = true;
+          showWaIncomingNotif(unreadMsgs[unreadMsgs.length - 1]);
         }
       }
       updateUnreadChatBadge();
@@ -2106,12 +2113,12 @@
         if (target < today) target = new Date(today.getFullYear() + 1, monthIdx, day);
         return { days: Math.round((target - today) / 86400000), age: target.getFullYear() - birthYear };
       }
-      const donInfo = nextDateInfo(0, 14, 2011), badInfo = nextDateInfo(3, 8, 2010);
+      const donInfo = nextDateInfo(8, 14, 2011), badInfo = nextDateInfo(11, 18, 2010);
       document.getElementById('cdDon').textContent = donInfo.days === 0 ? 'TODAY 🎉' : `${donInfo.days}d`;
-      document.getElementById('ageDon').textContent = donInfo.age;
+      const ageDonEl = document.getElementById('ageDon'); if (ageDonEl) ageDonEl.textContent = donInfo.days === 0 ? '• Happy Birthday! 🎉' : '• Special Day 🎂';
       document.getElementById('cdBadmosh').textContent = badInfo.days === 0 ? 'TODAY 🎉' : `${badInfo.days}d`;
-      document.getElementById('ageBadmosh').textContent = badInfo.age;
-      const diff = Math.floor((today - new Date(2026, 11, 15)) / 86400000);
+      const ageBadEl = document.getElementById('ageBadmosh'); if (ageBadEl) ageBadEl.textContent = badInfo.days === 0 ? '• Happy Birthday! 🎉' : '• Special Day 🎈';
+      const diff = Math.floor((today - new Date(2026, 11, 30)) / 86400000);
       document.getElementById('daysTogether').textContent = diff >= 0 ? `${diff}d` : `${Math.abs(diff)}d left`;
     }
 
@@ -2330,15 +2337,20 @@
       if (nm) nm.textContent = roleName(msg.author);
       if (tx) tx.textContent = msg.text ? msg.text : (msg.imageDataUrl ? '📷 Photo bheja!' : 'New message');
       b.classList.remove('-translate-y-28', 'opacity-0', 'pointer-events-none');
+      b.style.transform = 'translate(-50%, 0)';
+      b.style.opacity = '1';
+      try { if (navigator.vibrate) navigator.vibrate([70, 35, 70]); } catch (e) {}
       playWaNotifSound();
       if (waNotifTimer) clearTimeout(waNotifTimer);
       waNotifTimer = setTimeout(() => {
+        b.style.transform = '';
+        b.style.opacity = '';
         b.classList.add('-translate-y-28', 'opacity-0', 'pointer-events-none');
-      }, 4200);
+      }, 5000);
     }
     function openChatFromNotif() {
       const b = document.getElementById('waNotifBanner');
-      if (b) b.classList.add('-translate-y-28', 'opacity-0', 'pointer-events-none');
+      if (b) { b.style.transform = ''; b.style.opacity = ''; b.classList.add('-translate-y-28', 'opacity-0', 'pointer-events-none'); }
       if (loggedRole) { switchTab('notes'); scrollWaToBottom(true); }
     }
     function markChatAsRead() {
@@ -2998,9 +3010,9 @@
       showToast('Photo removed 🗑️');
     }
     const PLACEHOLDER_SLOTS = [
-      { title: 'Bestie Day 1', date: '15 Dec 2026', emoji: '🤝', bg: 'from-purple-100 to-pink-100' },
-      { title: "Paglu Max B'day", date: '14 Jan 2027', emoji: '🎂', bg: 'from-pink-100 to-amber-100' },
-      { title: "Paglu Pro B'day", date: '08 Apr 2027', emoji: '🎈', bg: 'from-sky-100 to-purple-100' }
+      { title: 'Bestie Day 1', date: '30 Dec 2026', emoji: '🤝', bg: 'from-purple-100 to-pink-100' },
+      { title: "Paglu Max B'day", date: '14 Sep 2027', emoji: '🎂', bg: 'from-pink-100 to-amber-100' },
+      { title: "Paglu Pro B'day", date: '18 Dec 2027', emoji: '🎈', bg: 'from-sky-100 to-purple-100' }
     ];
     let lastGallerySig = '';
     function renderGallery(force = false) {
