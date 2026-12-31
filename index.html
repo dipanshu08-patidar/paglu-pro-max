@@ -1285,8 +1285,8 @@
       likelyQs: [...DEFAULT_LIKELY_QS],
       quizQs: [...DEFAULT_QUIZ_QS],
       notes: [
-        { id: 'welcome-1', author: 'badmosh', text: "Oye Don 😎! Welcome to humara secret adda! Aaj kis game me harna pasand karegi?", ts: '15 Dec • Bestie Day', createdAt: 1765756800000 },
-        { id: 'welcome-2', author: 'don', text: "Haha sapne dekh Paglu Pro 👻, Roast Arena me dekh lena!", ts: '15 Dec • Bestie Day', createdAt: 1765756860000 }
+        { id: 'welcome-1', author: 'badmosh', text: "Oye Paglu Max 👑! Welcome to humara secret adda! Aaj kis game me harna pasand karegi?", ts: '30 Dec • Bestie Day', createdAt: 1765756800000 },
+        { id: 'welcome-2', author: 'don', text: "Haha sapne dekh Paglu Pro 👻, Roast Arena me dekh lena!", ts: '30 Dec • Bestie Day', createdAt: 1765756860000 }
       ],
       locks: structuredClone(DEFAULT_LOCKS),
       activeMonth: CURRENT_MONTH,
@@ -1510,12 +1510,12 @@
       if (loggedRole) {
         const myRead = (state.chatMeta && state.chatMeta[loggedRole]?.lastReadAt) || 0;
         const unreadMsgs = (state.notes || []).filter(n => n && n.author !== loggedRole && (n.createdAt || 0) > myRead);
+        if (currentTab === 'notes' && document.visibilityState === 'visible' && unreadMsgs.length) {
+          markChatAsRead();
+        }
         if (newIncoming.length) {
           const latest = newIncoming[newIncoming.length - 1];
           showWaIncomingNotif(latest);
-          if (currentTab === 'notes' && document.visibilityState === 'visible') {
-            markChatAsRead();
-          }
         } else if (!window._pagluFirstUnreadShown && unreadMsgs.length && currentTab !== 'notes') {
           window._pagluFirstUnreadShown = true;
           showWaIncomingNotif(unreadMsgs[unreadMsgs.length - 1]);
@@ -1591,8 +1591,14 @@
       if (heartbeatTimer) clearInterval(heartbeatTimer);
       pullFromCloudflare(true);
       syncTimer = setInterval(() => pullFromCloudflare(false), 450);
-      heartbeatTimer = setInterval(sendOnlineHeartbeat, 10000);
-      setTimeout(sendOnlineHeartbeat, 1500);
+      heartbeatTimer = setInterval(sendOnlineHeartbeat, 4000);
+      setTimeout(sendOnlineHeartbeat, 400);
+      if (!window._pagluPresenceBound) {
+        window._pagluPresenceBound = true;
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sendOnlineHeartbeat(); pullFromCloudflare(false); } });
+        window.addEventListener('focus', () => { sendOnlineHeartbeat(); pullFromCloudflare(false); });
+        setInterval(() => { if (loggedRole && currentTab === 'notes') renderWaStatusOnly(); }, 4000);
+      }
     }
 
     document.getElementById('playModeToggle').addEventListener('click', () => {
@@ -2174,7 +2180,7 @@
       const ans = document.getElementById('lockAnsInput').value.trim();
       const lock = state.locks[pendingLoginRole];
       if (pin === lock.pin && (!lock.customized ? (!ans || normAns(ans) === normAns(lock.answer)) : normAns(ans) === normAns(lock.answer))) {
-        loggedRole = pendingLoginRole; applyProfileTheme(loggedRole); getAudioCtx(); playSfx('win'); boomConfetti();
+        loggedRole = pendingLoginRole; try { localStorage.setItem('paglu_saved_role_v1', loggedRole); } catch (e) {} applyProfileTheme(loggedRole); getAudioCtx(); playSfx('win'); boomConfetti();
         document.getElementById('lockScreen').classList.add('hidden');
         document.getElementById('appShell').classList.remove('hidden');
         document.getElementById('bottomNav').classList.remove('hidden');
@@ -2200,18 +2206,50 @@
     // =========================================================================
     // 6. NAV & SETTINGS
     // =========================================================================
-    function switchTab(tab) {
+    const _tabHistory = [];
+    function switchTab(tab, fromPop = false) {
+      if (!fromPop && currentTab && currentTab !== tab) {
+        _tabHistory.push(currentTab);
+        if (_tabHistory.length > 20) _tabHistory.shift();
+        try { history.pushState({ pagluTab: tab }, '', location.href); } catch (e) {}
+      }
       currentTab = tab;
-      if (tab === 'notes') { markChatAsRead(); }
+      if (tab === 'notes') { sendOnlineHeartbeat(); markChatAsRead(); renderWaStatusOnly(); }
       playSfx('tap'); clearGameTimers();
       if (tab !== 'game') { const _hm=document.getElementById('hmFullOverlay'); if(_hm)_hm.remove(); stopAllMusic(); activeGameId = null; activeGameRenderFn = null; }
       ['home', 'game', 'board', 'notes', 'gallery'].forEach(id => document.getElementById(`view-${id}`).classList.toggle('hidden', id !== tab));
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const active = btn.dataset.nav === tab;
-        btn.className = active ? 'nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl theme-nav-active transition' : 'nav-btn flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[#6f5e88] transition';
+        btn.className = active ? 'nav-btn relative flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl theme-nav-active transition' : 'nav-btn relative flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[#6f5e88] transition';
       });
       window.scrollTo({ top: 0, behavior: 'smooth' }); if (window.lucide) lucide.createIcons();
     }
+    window.addEventListener('popstate', () => {
+      if (!loggedRole) return;
+      // 1. Close any open modal first
+      const openModals = ['settingsModal', 'dareModal', 'waWallpaperModal', 'waDisappearModal'];
+      for (const mid of openModals) {
+        const m = document.getElementById(mid);
+        if (m && !m.classList.contains('hidden')) {
+          closeModal(mid);
+          return;
+        }
+      }
+      // 2. Close chat popovers
+      const searchBar = document.getElementById('waSearchBar');
+      if (searchBar && !searchBar.classList.contains('hidden')) { toggleWaSearch(false); return; }
+      const emojiBar = document.getElementById('waEmojiBar');
+      if (emojiBar && !emojiBar.classList.contains('hidden')) { emojiBar.classList.add('hidden'); return; }
+      const menu = document.getElementById('waHeaderMenu');
+      if (menu && !menu.classList.contains('hidden')) { menu.classList.add('hidden'); return; }
+      // 3. Go back to previous tab (or home), never exit / logout!
+      if (currentTab !== 'home') {
+        const prev = _tabHistory.pop() || 'home';
+        switchTab(prev, true);
+      } else {
+        try { history.pushState({ pagluTab: 'home', guard: true }, '', location.href); } catch (e) {}
+      }
+    });
     document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.nav)));
     function exitGame() { switchTab(window._pendingShortcutTab || 'home'); window._pendingShortcutTab = null; }
 
@@ -2244,7 +2282,7 @@
       document.body.removeChild(ta);
     }
     document.getElementById('recheckSyncBtn').addEventListener('click', () => { pullFromCloudflare(false); showToast('Sync checked! 🔄'); });
-    document.getElementById('logoutBtn').addEventListener('click', () => { closeModal('settingsModal'); loggedRole = null; showRolePicker(); });
+    document.getElementById('logoutBtn').addEventListener('click', () => { closeModal('settingsModal'); try { localStorage.removeItem('paglu_saved_role_v1'); } catch (e) {} loggedRole = null; showRolePicker(); });
     document.getElementById('resetMonthlyBtn').addEventListener('click', () => {
       state.scores.monthly = { badmosh: 0, don: 0 }; saveState(); renderScoreboard();
       showToast('Monthly scoreboard reset! 🆕'); closeModal('settingsModal');
@@ -2823,6 +2861,42 @@
       if (dayKey === y) return 'YESTERDAY';
       return (fallbackLabel || dayKey || 'TODAY').toUpperCase();
     }
+    function formatLastSeenAgo(ts) {
+      if (!ts || ts <= 0) return 'offline';
+      const diffSec = Math.floor((Date.now() - ts) / 1000);
+      if (diffSec < 18) return 'online';
+      if (diffSec < 60) return 'last seen just now';
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `last seen ${diffMin}m ago`;
+      const diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return `last seen ${diffHr}h ago`;
+      const d = new Date(ts);
+      const tStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const now = new Date();
+      const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      if (d.toDateString() === yest.toDateString()) return `last seen yesterday ${tStr}`;
+      return `last seen ${d.getDate()} ${d.toLocaleString('en', { month: 'short' })} ${tStr}`;
+    }
+    function renderWaStatusOnly() {
+      const hs = document.getElementById('waChatStatus');
+      if (!hs || !loggedRole) return;
+      const opp = loggedRole === 'badmosh' ? 'don' : 'badmosh';
+      const meta = state.chatMeta && state.chatMeta[opp];
+      const isTyping = meta && meta.typingAt && (Date.now() - meta.typingAt < 5000);
+      const disLbl = getDisappearLabel(getDisappearMode());
+      const disChip = disLbl ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-white/15 text-[9px] font-bold">${disLbl}</span>` : '';
+      const lastSeenAt = (meta && meta.lastSeen) || 0;
+      const txt = formatLastSeenAgo(lastSeenAt);
+      if (isTyping) {
+        hs.innerHTML = '<span class="text-[#6ee7b7] font-extrabold animate-pulse">typing...</span>' + disChip;
+      } else if (txt === 'online') {
+        hs.innerHTML = '<span class="inline-block w-2 h-2 rounded-full bg-[#4ade80] mr-1 shadow-sm"></span><span class="font-semibold text-emerald-200">online</span>' + disChip;
+      } else if (cfConnected || lastSeenAt > 0) {
+        hs.innerHTML = `<span class="text-white/85">${escapeHtml(txt)}</span>` + disChip;
+      } else {
+        hs.innerHTML = '<span class="text-white/75">connecting...</span>' + disChip;
+      }
+    }
     function renderNotes() {
       const me = loggedRole || 'badmosh', opp = otherRole(me);
       const badge = document.getElementById('notesCountBadge');
@@ -2833,27 +2907,7 @@
       }
       const hn = document.getElementById('waChatHeaderName');
       if (hn) hn.textContent = roleName(opp);
-      const hs = document.getElementById('waChatStatus');
-      if (hs) {
-        const meta = state.chatMeta && state.chatMeta[opp];
-        const isTyping = meta && meta.typingAt && (Date.now() - meta.typingAt < 5500);
-        const disLbl = getDisappearLabel(getDisappearMode());
-        const disChip = disLbl ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-white/15 text-[9px] font-bold">${disLbl}</span>` : '';
-        const lastSeenAt = (meta && meta.lastSeen) || 0;
-        const isOnlineNow = lastSeenAt > 0 && (Date.now() - lastSeenAt < 30000);
-        const lastSeenTxt = lastSeenAt > 0
-          ? 'last seen ' + new Date(lastSeenAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          : 'offline';
-        if (isTyping) {
-          hs.innerHTML = '<span class="text-[#25d366] font-bold">typing...</span>' + disChip;
-        } else if (isOnlineNow) {
-          hs.innerHTML = '<span class="inline-block w-1.5 h-1.5 rounded-full bg-[#25d366] mr-0.5"></span>online' + disChip;
-        } else if (cfConnected) {
-          hs.innerHTML = escapeHtml(lastSeenTxt) + disChip;
-        } else {
-          hs.innerHTML = 'local mode' + disChip;
-        }
-      }
+      renderWaStatusOnly();
 
       const feed = document.getElementById('notesFeed');
       if (!feed) return;
@@ -2920,7 +2974,7 @@
         const isDelivered = isMe && cfConnected;
         const tickHtml = isMe
           ? (isSeen
-              ? `<span class="text-[11px] font-bold text-[#53bdeb] leading-none" title="Seen">✓✓</span>`
+              ? `<span class="text-[11px] font-extrabold text-[#00a8e8] leading-none" title="Seen">✓✓</span>`
               : isDelivered
                 ? `<span class="text-[11px] font-bold text-[#8696a0] leading-none" title="Delivered">✓✓</span>`
                 : `<span class="text-[11px] font-bold text-[#8696a0] leading-none" title="Sent">✓</span>`)
@@ -5243,8 +5297,23 @@
       updateCountdowns(); renderGameGrid(); renderScoreboard(); renderDares(); renderNotes(); renderGallery(); startSyncLoop();
       const params = new URLSearchParams(window.location.search);
       const urlUser = params.get('user');
-      if (urlUser === 'badmosh' || urlUser === 'don') selectLoginRole(urlUser);
-      else showRolePicker();
+      let savedRole = null;
+      try { savedRole = localStorage.getItem('paglu_saved_role_v1'); } catch (e) {}
+      const autoRole = (savedRole === 'badmosh' || savedRole === 'don') ? savedRole : null;
+      if (autoRole && (!urlUser || urlUser === autoRole)) {
+        loggedRole = autoRole;
+        applyProfileTheme(loggedRole);
+        document.getElementById('lockScreen').classList.add('hidden');
+        document.getElementById('appShell').classList.remove('hidden');
+        document.getElementById('bottomNav').classList.remove('hidden');
+        try { history.replaceState({ pagluTab: 'home', guard: true }, '', location.href); } catch (e) {}
+        sendOnlineHeartbeat();
+        renderScoreboard(); renderNotes(); updateUnreadChatBadge(); updateSyncUI(cfConnected);
+      } else if (urlUser === 'badmosh' || urlUser === 'don') {
+        selectLoginRole(urlUser);
+      } else {
+        showRolePicker();
+      }
       if (window.lucide) lucide.createIcons();
     }
 
