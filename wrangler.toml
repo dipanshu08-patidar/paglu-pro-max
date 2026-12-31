@@ -8,4 +8,4 @@ directory = "."
 
 [[kv_namespaces]]
 binding = "BESTIE_KV"
-id = "REPLACE_WITH_YOUR_PAGLU_KV_ID"
+id = "afef1ed06bb048b692d46500c807f07a"
