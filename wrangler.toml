@@ -1,0 +1,11 @@
+name = "paglu-pro-max"
+main = "worker.js"
+compatibility_date = "2026-12-18"
+
+[assets]
+binding = "ASSETS"
+directory = "."
+
+[[kv_namespaces]]
+binding = "BESTIE_KV"
+id = "REPLACE_WITH_YOUR_PAGLU_KV_ID"
