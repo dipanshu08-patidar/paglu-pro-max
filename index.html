@@ -1384,11 +1384,20 @@
     // =========================================================================
     // 2. CLOUDFLARE PAGES /api/sync REAL-TIME 2-PHONE ENGINE (Zero Firebase!)
     // =========================================================================
+    // === SERVER CLOCK SYNC (eliminates phone-to-phone clock skew!) ===
+    let _serverOffset = 0;
+    function serverNow() { return Date.now() + _serverOffset; }
+    function syncServerClock(st) {
+      if (typeof st === 'number' && st > 1000000000000) {
+        _serverOffset = st - Date.now();
+      }
+    }
     async function pushToCloudflare() {
       if (location.protocol === 'file:') return;
       pushInFlight++;
       try {
         const payload = {
+          role: loggedRole || undefined,
           data: {
             scores: state.scores,
             streak: state.streak,
@@ -1414,10 +1423,13 @@
         });
         if (!res.ok) throw new Error('Sync not available');
         const json = await res.json();
-        if (json && json.ok && json.data) {
+        if (json && json.ok) {
+          syncServerClock(json.serverTime);
           cfConnected = true;
-          deletedNoteIds = []; deletedGalleryIds = [];
-          applyRemoteState(json.data);
+          if (json.data) {
+            deletedNoteIds = []; deletedGalleryIds = [];
+            applyRemoteState(json.data);
+          }
         }
       } catch (e) {
         updateSyncUI(false);
@@ -1431,13 +1443,14 @@
         const res = await fetch('/api/sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mode: 'meta', role: loggedRole, lastSeen: Date.now(), ...extra })
+          body: JSON.stringify({ mode: 'meta', role: loggedRole, lastSeen: serverNow(), ...extra })
         });
         if (!res.ok) return;
         const json = await res.json();
-        if (json && json.ok && json.data && pushInFlight === 0) {
+        if (json && json.ok) {
+          syncServerClock(json.serverTime);
           cfConnected = true;
-          applyRemoteState(json.data);
+          if (json.data) applyRemoteState(json.data);
           updateSyncUI(true);
         }
       } catch (e) {}
@@ -1452,11 +1465,12 @@
         if (!res.ok) throw new Error('No /api/sync');
         const json = await res.json();
         if (json && json.ok) {
+          syncServerClock(json.serverTime);
           cfConnected = true;
           if (initial && playMode === 'bot') {
             playMode = 'live';
           }
-          if (json.data && pushInFlight === 0) applyRemoteState(json.data);
+          if (json.data) applyRemoteState(json.data);
           updateSyncUI(true);
         }
       } catch (e) {
@@ -1590,8 +1604,16 @@
       if (syncTimer) clearInterval(syncTimer);
       if (heartbeatTimer) clearInterval(heartbeatTimer);
       pullFromCloudflare(true);
-      syncTimer = setInterval(() => pullFromCloudflare(false), 450);
-      heartbeatTimer = setInterval(sendOnlineHeartbeat, 4000);
+      let _lastTick = 0;
+      syncTimer = setInterval(() => {
+        const nowT = Date.now();
+        const fast = (currentTab === 'notes' || currentTab === 'game');
+        if (fast || nowT - _lastTick >= 900) {
+          _lastTick = nowT;
+          pullFromCloudflare(false);
+        }
+      }, 350);
+      heartbeatTimer = setInterval(sendOnlineHeartbeat, 3000);
       setTimeout(sendOnlineHeartbeat, 400);
       if (!window._pagluPresenceBound) {
         window._pagluPresenceBound = true;
@@ -2394,13 +2416,13 @@
     function markChatAsRead() {
       if (!loggedRole) return;
       if (!state.chatMeta) state.chatMeta = {};
-      const now = Date.now();
+      const now = serverNow();
       const prev = state.chatMeta[loggedRole]?.lastReadAt || 0;
       const latestOpp = (state.notes || []).filter(n => n.author !== loggedRole).reduce((m, n) => Math.max(m, n.createdAt || 0), 0);
       const target = Math.max(now, latestOpp);
       state.chatMeta[loggedRole] = { ...(state.chatMeta[loggedRole] || {}), lastReadAt: target, lastSeen: now };
       updateUnreadChatBadge();
-      if (target > prev) pushMetaOnly({ lastReadAt: target, lastSeen: now });
+      if (target > prev || (latestOpp > 0 && prev < latestOpp)) pushMetaOnly({ lastReadAt: target, lastSeen: now });
     }
     function updateUnreadChatBadge() {
       const el = document.getElementById('navChatUnreadBadge');
@@ -2863,7 +2885,7 @@
     }
     function formatLastSeenAgo(ts) {
       if (!ts || ts <= 0) return 'offline';
-      const diffSec = Math.floor((Date.now() - ts) / 1000);
+      const diffSec = Math.floor((serverNow() - ts) / 1000);
       if (diffSec < 18) return 'online';
       if (diffSec < 60) return 'last seen just now';
       const diffMin = Math.floor(diffSec / 60);
@@ -2882,7 +2904,7 @@
       if (!hs || !loggedRole) return;
       const opp = loggedRole === 'badmosh' ? 'don' : 'badmosh';
       const meta = state.chatMeta && state.chatMeta[opp];
-      const isTyping = meta && meta.typingAt && (Date.now() - meta.typingAt < 5000);
+      const isTyping = meta && meta.typingAt && (serverNow() - meta.typingAt < 5500);
       const disLbl = getDisappearLabel(getDisappearMode());
       const disChip = disLbl ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-white/15 text-[9px] font-bold">${disLbl}</span>` : '';
       const lastSeenAt = (meta && meta.lastSeen) || 0;
@@ -3185,7 +3207,7 @@
               area.innerHTML = `<div class="text-center space-y-4 pop-in"><div class="text-5xl">🎉</div><h3 class="text-xl font-extrabold">Round Complete!</h3><p class="text-sm text-[#6f5e88]">Total <b>${matches}/5</b> match hue!</p><button onclick="openGame('likely')" class="btn-3d btn-pink w-full py-3 rounded-2xl font-extrabold text-sm">Dobara Khelo 🔁</button></div>`;
             } else {
               idx++; myPick = null; oppPick = null; revealed = false;
-              if (playMode === 'live') { state.liveGames.likely = { idx, votes: {}, updatedAt: Date.now() }; saveState(); }
+              if (playMode === 'live') { state.liveGames.likely = { idx, votes: {}, updatedAt: serverNow() }; saveState(); }
               draw();
             }
           });
@@ -3208,7 +3230,7 @@
           if (playMode === 'live') {
             const cur = state.liveGames.likely && state.liveGames.likely.idx === idx ? state.liveGames.likely : { idx, votes: {} };
             cur.votes = { ...(cur.votes || {}), [me]: myPick }; cur.updatedAt = Date.now();
-            state.liveGames.likely = cur; saveState();
+            cur.updatedAt = serverNow(); state.liveGames.likely = cur; saveState();
           } else {
             oppPick = Math.random() < 0.55 ? myPick : otherRole(myPick); revealed = true;
           }
@@ -3374,7 +3396,7 @@
 
       function getGame() {
         if (playMode === 'live') {
-          if (!state.liveGames.ttt) state.liveGames.ttt = { ...local, updatedAt: Date.now() };
+          if (!state.liveGames.ttt) state.liveGames.ttt = { ...local, updatedAt: serverNow() };
           return state.liveGames.ttt;
         }
         return local;
@@ -3391,7 +3413,7 @@
         if (res) { g.over = true; g.winner = res.w; g.winLine = res.line; awardWin(res.w, 'Tic-Tac-Toe', 10, '', g.matchId); }
         else g.turn = otherRole(g.turn);
         g.updatedAt = Date.now();
-        if (playMode === 'live') { state.liveGames.ttt = g; saveState(); }
+        if (playMode === 'live') { g.updatedAt = serverNow(); state.liveGames.ttt = g; saveState(); }
         draw();
         if (playMode === 'bot' && !g.over && g.turn === opp && !isBot) {
           const t = setTimeout(() => {
@@ -3426,7 +3448,7 @@
         area.querySelectorAll('.ttt-cell').forEach(b => b.addEventListener('click', () => playMove(parseInt(b.dataset.t, 10))));
         document.getElementById('tttReset').addEventListener('click', () => {
           const fresh = { board: Array(9).fill(null), turn: me, over: false, winner: null, winLine: [], matchId: `ttt-${Date.now()}`, updatedAt: Date.now() };
-          if (playMode === 'live') { state.liveGames.ttt = fresh; saveState(); } else local = fresh;
+          if (playMode === 'live') { fresh.updatedAt = serverNow(); state.liveGames.ttt = fresh; saveState(); } else local = fresh;
           draw();
         });
       }
@@ -3728,11 +3750,11 @@
         }
         return local;
       }
-      function commit(g) { g.updatedAt = Date.now(); if (playMode === 'live') { state.liveGames.ludo = g; saveState(); } }
+      function commit(g) { g.updatedAt = serverNow(); if (playMode === 'live') { state.liveGames.ludo = g; saveState(); } }
       function resetLudo(count) {
         rolling = false;
         const fresh = makeFresh(count);
-        if (playMode === 'live') { state.liveGames.ludo = fresh; saveState(); } else local = fresh;
+        if (playMode === 'live') { fresh.updatedAt = serverNow(); state.liveGames.ludo = fresh; saveState(); } else local = fresh;
         draw();
       }
       function globalIndex(p, rel) {
@@ -3998,14 +4020,14 @@
       function getGame() {
         if (playMode === 'live') {
           if (!state.liveGames.slap) {
-            state.liveGames.slap = { hp: { badmosh: 100, don: 100 }, round: 1, turn: 'badmosh', lastHit: 'CENTER pe roko aur REAL CHATAAK maaro! ✋', winner: null, matchId: `slap-${Date.now()}` };
+            state.liveGames.slap = { hp: { badmosh: 100, don: 100 }, round: 1, turn: 'badmosh', lastHit: 'CENTER pe roko aur REAL CHATAAK maaro! ✋', winner: null, matchId: `slap-${serverNow()}`, updatedAt: serverNow() };
           }
           return state.liveGames.slap;
         }
         return local;
       }
       function commit(g) {
-        if (playMode === 'live') { state.liveGames.slap = g; saveState(); } else local = g;
+        if (playMode === 'live') { g.updatedAt = serverNow(); state.liveGames.slap = g; saveState(); } else local = g;
       }
       function stopMeter() { if (meterRaf) { cancelAnimationFrame(meterRaf); meterRaf = null; } }
       function updateNeedleUI() {
@@ -4296,7 +4318,7 @@
         holder = otherRole(holder);
         currentQ = nextQuestion();
         if (playMode === 'live') {
-          state.liveGames.bomb = { phase, holder, currentQ, history, timeLeft, dare };
+          state.liveGames.bomb = { phase, holder, currentQ, history, timeLeft, dare, updatedAt: serverNow() };
           saveState();
         }
         playSfx('tap'); draw();
@@ -4872,7 +4894,7 @@
         laserBeam = { angle: aimAngle, life: 12, hit };
         playGunShotSfx();
         if (hit) {
-          kills++;
+          kills++; if (playMode === 'live') { const _hmId = window._hmMatchId || ('hm-' + new Date().toISOString().slice(0,13)); window._hmMatchId = _hmId; const _prevH = state.liveGames.hunter || { matchId: _hmId, scores: { badmosh: 0, don: 0 } }; _prevH.scores = { badmosh: (_prevH.scores?.badmosh || 0), don: (_prevH.scores?.don || 0), [shooterRole]: kills }; _prevH.matchId = _hmId; _prevH.updatedAt = serverNow(); state.liveGames.hunter = _prevH; if (kills % 2 === 0 || timeLeft <= 2) saveState(true); }
           // Confetti particles
           const colors = ['#f59e0b','#ef4444','#22c55e','#3b82f6','#ec4899','#a855f7'];
           for (let i = 0; i < 18; i++) {
@@ -5074,6 +5096,10 @@
       function showModal() {
         const m = document.getElementById('hmModal'); if (!m) return;
         const opp = otherRole(shooterRole);
+        if (playMode === 'live' && state.liveGames && state.liveGames.hunter && state.liveGames.hunter.scores) {
+          const liveOpp = state.liveGames.hunter.scores[opp];
+          if (typeof liveOpp === 'number' && liveOpp >= 0) rivalKills = liveOpp;
+        }
         const winner = kills > rivalKills ? shooterRole : (rivalKills > kills ? opp : 'tie');
         const loser = winner === 'tie' ? null : otherRole(winner);
         const dareTxt = loser ? pickRandomDare() : '';
